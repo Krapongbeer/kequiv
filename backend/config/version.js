@@ -3,10 +3,18 @@
  */
 
 module.exports = {
-    version: '2.9.46',
+    version: '2.9.47',
     releaseDate: '2026-12-11',
-    codename: 'Draft Multi-Select Sum Calculator',
+    codename: 'Auto-Promote Draft Source Document on Convert',
     changelog: [
+        {
+            version: '2.9.47',
+            date: '2026-12-11',
+            title: 'Auto-Promote Draft Source Document on Convert',
+            features: [
+                'เมื่อแปลงเอกสารฉบับร่าง (เช่น QT ฉบับร่าง → INV หรือ RE) ระบบจะเปลี่ยนสถานะเอกสารต้นทางจาก "ฉบับร่าง" เป็น "ออกเอกสารแล้ว" ให้อัตโนมัติ พร้อมนำออกจากแท็บฉบับร่างทันที (ไม่กระทบเอกสารที่ออกแล้วหรือชำระแล้ว)'
+            ]
+        },
         {
             version: '2.9.46',
             date: '2026-12-11',

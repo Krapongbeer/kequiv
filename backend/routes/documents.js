@@ -859,12 +859,29 @@ router.post('/:id/convert', async (req, res) => {
                     .eq('code', newCode);
             }
 
-            // Note: Source document remains with its current status upon convert (User will manually mark RE as paid when payment is received)
+            // Promote source document from 'draft' -> 'issued' automatically upon conversion
+            // (If source is already 'issued' or 'paid', keep its status untouched)
+            let promotedFromDraft = false;
+            if (sourceDoc.status === 'draft') {
+                const { error: promoteErr } = await supabase
+                    .from('documents')
+                    .update({
+                        status: 'issued',
+                        updated_at: new Date().toISOString()
+                    })
+                    .eq('id', sourceDoc.id)
+                    .eq('status', 'draft');
+                if (!promoteErr) {
+                    promotedFromDraft = true;
+                }
+            }
 
             return res.json({
                 success: true,
-                message: `แปลงเป็น ${target_type} สำเร็จ (เลขที่ ${newCode})`,
-                data: { id: newDoc.id, code: newCode }
+                message: promotedFromDraft
+                    ? `แปลงเป็น ${target_type} สำเร็จ (เลขที่ ${newCode}) และปรับสถานะ ${sourceDoc.code} เป็นออกเอกสารแล้ว`
+                    : `แปลงเป็น ${target_type} สำเร็จ (เลขที่ ${newCode})`,
+                data: { id: newDoc.id, code: newCode, source_promoted: promotedFromDraft }
             });
         }
 
@@ -949,14 +966,21 @@ router.post('/:id/convert', async (req, res) => {
                 db.prepare("UPDATE document_reservations SET used_by_doc_id = ?, status = 'used', used_at = datetime('now') WHERE code = ?").run(newDocId, newCode);
             }
 
-            // Note: Source document remains with its current status upon convert (User will manually mark RE as paid when payment is received)
+            // Promote source document from 'draft' -> 'issued' automatically upon conversion
+            let promotedFromDraft = false;
+            if (sourceDoc.status === 'draft') {
+                db.prepare("UPDATE documents SET status = 'issued', updated_at = datetime('now', 'localtime') WHERE id = ? AND status = 'draft'").run(sourceDoc.id);
+                promotedFromDraft = true;
+            }
 
             db.exec('COMMIT');
 
             res.json({
                 success: true,
-                message: `แปลงเป็น ${target_type} สำเร็จ (เลขที่ ${newCode})`,
-                data: { id: newDocId, code: newCode }
+                message: promotedFromDraft
+                    ? `แปลงเป็น ${target_type} สำเร็จ (เลขที่ ${newCode}) และปรับสถานะ ${sourceDoc.code} เป็นออกเอกสารแล้ว`
+                    : `แปลงเป็น ${target_type} สำเร็จ (เลขที่ ${newCode})`,
+                data: { id: newDocId, code: newCode, source_promoted: promotedFromDraft }
             });
         } catch (e) {
             db.exec('ROLLBACK');
