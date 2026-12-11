@@ -55,6 +55,11 @@ window.documentsModule = {
         const container = document.getElementById('documents-content');
         if (!container) return;
 
+        const isDraftTab = this.filters.status === 'draft';
+        const totalVisibleDraftsAmount = isDraftTab
+            ? Math.round(docs.reduce((sum, d) => sum + (Number(d.grand_total) || 0), 0) * 100) / 100
+            : 0;
+
         container.innerHTML = `
             <div class="typewriter-card rounded-xl p-6 md:p-8 font-mono bg-white">
                 <!-- Header -->
@@ -143,11 +148,50 @@ window.documentsModule = {
                     </div>
                 </div>
 
+                ${isDraftTab && docs.length > 0 ? `
+                    <!-- Draft Multi-Select Sum Calculator Bar -->
+                    <div id="draft-sum-bar" class="mb-4 p-4 rounded-xl border-2 border-sky-200 bg-gradient-to-r from-sky-50/90 to-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-3 font-mono shadow-xs">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-xs font-bold text-sky-900">🧮 รวมยอดบิลฉบับร่าง</span>
+                                <span id="draft-selected-count" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-sky-100 text-sky-800 border border-sky-300">
+                                    เลือกแล้ว 0 / ${docs.length} ใบ
+                                </span>
+                            </div>
+                            <div id="draft-selected-codes" class="text-[11px] text-slate-500">
+                                ติ๊กช่อง ☑ ด้านหน้าแถวเอกสารเพื่อรวมยอด (ยอดฉบับร่างทั้งหมดที่แสดง: ฿${app.formatCurrency(totalVisibleDraftsAmount)})
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 md:justify-end shrink-0">
+                            <div class="text-right">
+                                <div class="text-[10px] text-slate-500 uppercase font-bold">ยอดรวมที่เลือก</div>
+                                <div id="draft-selected-total" class="text-xl sm:text-2xl font-extrabold text-sky-800 font-typewriter leading-tight">
+                                    ฿0.00
+                                </div>
+                                <div id="draft-selected-thai" class="text-[10px] text-sky-700 font-medium hidden"></div>
+                            </div>
+                            <div class="flex items-center gap-1.5 border-l border-slate-200 pl-3">
+                                <button type="button" onclick="window.documentsModule.toggleAllDrafts(true)" class="btn-paper text-[11px] py-1.5 px-2.5 border-sky-300 text-sky-800 hover:bg-sky-50">
+                                    ☑️ เลือกทั้งหมด
+                                </button>
+                                <button type="button" onclick="window.documentsModule.toggleAllDrafts(false)" class="btn-paper text-[11px] py-1.5 px-2.5 text-slate-600 hover:bg-slate-100">
+                                    ล้างที่เลือก
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                ` : ''}
+
                 <!-- Table -->
                 <div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">
                     <table class="w-full text-xs text-left min-w-[960px] border-collapse">
                         <thead class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 font-typewriter">
                             <tr>
+                                ${isDraftTab ? `
+                                    <th class="px-3 py-3 text-center w-10">
+                                        <input type="checkbox" id="draft-select-all" onchange="window.documentsModule.toggleAllDrafts(this.checked)" class="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer" title="เลือกทั้งหมด / ยกเลิกทั้งหมด">
+                                    </th>
+                                ` : ''}
                                 <th class="px-3.5 py-3 whitespace-nowrap w-44">เลขที่ / ประเภท</th>
                                 <th class="px-3.5 py-3 min-w-[240px]">ลูกค้าและโครงการ</th>
                                 <th class="px-3.5 py-3 whitespace-nowrap w-32">วันที่เอกสาร</th>
@@ -160,13 +204,22 @@ window.documentsModule = {
                         <tbody class="divide-y divide-stone-200 font-mono">
                             ${docs.length === 0 ? `
                                 <tr>
-                                    <td colspan="7" class="px-4 py-12 text-center text-stone-400">
+                                    <td colspan="${isDraftTab ? 8 : 7}" class="px-4 py-12 text-center text-stone-400">
                                         <div class="text-3xl mb-2">📄</div>
                                         <p class="font-medium text-stone-600">ไม่พบเอกสารตรงตามเงื่อนไข</p>
                                     </td>
                                 </tr>
                             ` : docs.map(d => `
                                 <tr class="hover:bg-slate-50 transition">
+                                    ${isDraftTab ? `
+                                        <td class="px-3 py-3 text-center">
+                                            <input type="checkbox" class="draft-sum-checkbox w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                                                data-doc-id="${d.id}"
+                                                data-doc-code="${app.escapeHtml ? app.escapeHtml(d.code) : d.code}"
+                                                data-amount="${Number(d.grand_total) || 0}"
+                                                onchange="window.documentsModule.updateDraftSelectionSum()">
+                                        </td>
+                                    ` : ''}
                                     <td class="px-3.5 py-3 whitespace-nowrap">
                                         <div class="font-bold text-slate-900 font-typewriter text-sm">${d.code}</div>
                                         <div class="mt-1 flex items-center gap-1 flex-wrap">
@@ -253,6 +306,80 @@ window.documentsModule = {
                 </div>
             </div>
         `;
+    },
+
+    toggleAllDrafts(checked) {
+        const boxes = document.querySelectorAll('.draft-sum-checkbox');
+        boxes.forEach(cb => {
+            cb.checked = Boolean(checked);
+        });
+        const master = document.getElementById('draft-select-all');
+        if (master) {
+            master.checked = Boolean(checked);
+            master.indeterminate = false;
+        }
+        this.updateDraftSelectionSum();
+    },
+
+    updateDraftSelectionSum() {
+        const boxes = Array.from(document.querySelectorAll('.draft-sum-checkbox'));
+        let selectedCount = 0;
+        let selectedTotal = 0;
+        let allTotal = 0;
+        const selectedCodes = [];
+
+        boxes.forEach(cb => {
+            const amount = parseFloat(cb.dataset.amount) || 0;
+            allTotal += amount;
+            const row = cb.closest('tr');
+            if (cb.checked) {
+                selectedCount++;
+                selectedTotal += amount;
+                if (cb.dataset.docCode) selectedCodes.push(cb.dataset.docCode);
+                if (row) row.classList.add('bg-sky-50/70');
+            } else {
+                if (row) row.classList.remove('bg-sky-50/70');
+            }
+        });
+
+        selectedTotal = Math.round(selectedTotal * 100) / 100;
+        allTotal = Math.round(allTotal * 100) / 100;
+
+        const master = document.getElementById('draft-select-all');
+        if (master) {
+            master.checked = boxes.length > 0 && selectedCount === boxes.length;
+            master.indeterminate = selectedCount > 0 && selectedCount < boxes.length;
+        }
+
+        const countEl = document.getElementById('draft-selected-count');
+        if (countEl) {
+            countEl.textContent = `เลือกแล้ว ${selectedCount} / ${boxes.length} ใบ`;
+        }
+
+        const totalEl = document.getElementById('draft-selected-total');
+        if (totalEl) {
+            totalEl.textContent = `฿${app.formatCurrency(selectedTotal)}`;
+        }
+
+        const thaiEl = document.getElementById('draft-selected-thai');
+        if (thaiEl) {
+            if (selectedCount > 0) {
+                thaiEl.textContent = `(${app.thaiBahtText(selectedTotal)})`;
+                thaiEl.classList.remove('hidden');
+            } else {
+                thaiEl.textContent = '';
+                thaiEl.classList.add('hidden');
+            }
+        }
+
+        const codesEl = document.getElementById('draft-selected-codes');
+        if (codesEl) {
+            if (selectedCount > 0) {
+                codesEl.innerHTML = `<span class="text-sky-800 font-semibold">บิลที่เลือก:</span> ${selectedCodes.map(c => `<span class="inline-block px-1.5 py-0.5 bg-white border border-sky-200 rounded text-sky-900 font-bold mr-1 mb-0.5">${app.escapeHtml ? app.escapeHtml(c) : c}</span>`).join('')}`;
+            } else {
+                codesEl.textContent = `ติ๊กช่อง ☑ ด้านหน้าแถวเอกสารเพื่อรวมยอด (ยอดฉบับร่างทั้งหมดที่แสดง: ฿${app.formatCurrency(allTotal)})`;
+            }
+        }
     },
 
     setFilter(...args) {

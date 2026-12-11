@@ -3,10 +3,18 @@
  */
 
 module.exports = {
-    version: '2.9.45',
+    version: '2.9.46',
     releaseDate: '2026-12-11',
-    codename: 'Smart Document Duplication with Date & Reserved Number Selection',
+    codename: 'Draft Multi-Select Sum Calculator',
     changelog: [
+        {
+            version: '2.9.46',
+            date: '2026-12-11',
+            title: 'Draft Multi-Select Sum Calculator',
+            features: [
+                'เพิ่มช่องติ๊กเลือกเอกสาร (Checkbox) และแถบคำนวณยอดรวมแบบเรียลไทม์เฉพาะในแท็บ "📝 ฉบับร่าง" เพื่อช่วยเช็กยอดรวมเมื่อต้องซอยบิลหลายใบ พร้อมปุ่มเลือกทั้งหมด/ล้างที่เลือก และแสดงคำอ่านจำนวนเงินภาษาไทย'
+            ]
+        },
         {
             version: '2.9.45',
             date: '2026-12-11',
