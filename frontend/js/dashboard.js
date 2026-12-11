@@ -221,7 +221,7 @@ window.dashboardModule = {
                                     <th class="py-2.5 px-3 font-typewriter whitespace-nowrap w-28">วันที่</th>
                                     <th class="py-2.5 px-3 text-right font-typewriter whitespace-nowrap w-28">ยอดเงิน</th>
                                     <th class="py-2.5 px-3 text-center font-typewriter whitespace-nowrap w-28">สถานะ</th>
-                                    <th class="py-2.5 px-3 text-center font-typewriter whitespace-nowrap w-28">ดู / พิมพ์</th>
+                                    <th class="py-2.5 px-3 text-center font-typewriter whitespace-nowrap w-36">จัดการ</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
@@ -252,7 +252,12 @@ window.dashboardModule = {
                                         <td class="py-2.5 px-3 text-center">
                                             ${app.getStatusBadge(d.status)}
                                         </td>
-                                        <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                                        <td class="py-2.5 px-3 text-center whitespace-nowrap space-x-1">
+                                            ${d.status !== 'cancelled' && d.status !== 'paid' ? `
+                                                <button onclick="window.documentsModule.loadEditForm(${d.id})" class="btn-paper text-[11px] py-1 px-2 text-sky-800 border-sky-300 hover:bg-sky-50" title="แก้ไขเอกสาร">
+                                                    ✏️ แก้ไข
+                                                </button>
+                                            ` : ''}
                                             <button onclick="window.printModule.openPrint(${d.id})" class="btn-ocean text-[11px] py-1 px-2.5">
                                                 พิมพ์ A4
                                             </button>

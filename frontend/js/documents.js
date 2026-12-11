@@ -89,6 +89,9 @@ window.documentsModule = {
                     <button onclick="window.documentsModule.setFilter('type', 'billing', 'status', 'issued')" class="px-3 py-1.5 rounded-lg transition ${this.filters.type === 'billing' && this.filters.status === 'issued' ? 'bg-amber-700 text-white font-bold shadow-xs' : 'text-amber-800 hover:bg-amber-100'}">
                         ⏳ รอชำระเงิน
                     </button>
+                    <button onclick="window.documentsModule.setFilter('type', 'all', 'status', 'draft', 'service_bill', 'all')" class="px-3 py-1.5 rounded-lg transition ${this.filters.status === 'draft' ? 'bg-slate-700 text-white font-bold shadow-xs' : 'text-slate-700 hover:bg-slate-200'}">
+                        📝 ฉบับร่าง
+                    </button>
                     <button onclick="window.documentsModule.setFilter('type', 'all', 'status', 'cancelled', 'service_bill', 'all')" class="px-3 py-1.5 rounded-lg transition ${this.filters.status === 'cancelled' ? 'bg-rose-700 text-white font-bold shadow-xs' : 'text-rose-800 hover:bg-rose-100'}">
                         🚫 ยกเลิกแล้ว
                     </button>
@@ -906,13 +909,13 @@ window.documentsModule = {
                         <button type="button" onclick="app.switchTab('documents')" class="btn-paper w-full md:w-auto text-xs py-2 px-4">
                             ✕ ยกเลิก
                         </button>
-                        ${!isEdit ? `
-                            <button type="button" onclick="window.documentsModule.submitDocument('draft')" class="btn-paper w-full md:w-auto text-xs py-2 px-4">
+                        ${(!isEdit || docStatus === 'draft') ? `
+                            <button type="button" onclick="window.documentsModule.submitDocument('draft')" class="btn-paper w-full md:w-auto text-xs py-2 px-4 border-amber-300 bg-amber-50/70 text-amber-950 hover:bg-amber-100 font-bold">
                                 💾 บันทึกเป็นฉบับร่าง
                             </button>
                         ` : ''}
                         <button type="submit" class="btn-ocean w-full md:w-auto text-xs py-2 px-5">
-                            <span>${isEdit ? '💾 บันทึกการแก้ไข & พิมพ์ A4' : '✓ บันทึกเอกสาร & เปิดพิมพ์ A4'}</span>
+                            <span>${isEdit ? (docStatus === 'draft' ? '✓ ยืนยันออกเอกสารจริง & พิมพ์ A4' : '💾 บันทึกการแก้ไข & พิมพ์ A4') : '✓ บันทึกเอกสาร & เปิดพิมพ์ A4'}</span>
                         </button>
                     </div>
                 </form>
@@ -1733,7 +1736,7 @@ window.documentsModule = {
         const form = document.getElementById('doc-create-form');
         if (!form) return;
 
-        const type = form.type.value;
+        const type = document.getElementById('doc-type-select')?.value || form.type?.value || 'quotation';
         const customer_id = form.customer_id.value;
         const project_id = form.project_id.value || null;
         const project_name_custom = form.project_name_custom.value.trim();
@@ -1873,13 +1876,19 @@ window.documentsModule = {
         try {
             if (editId) {
                 const res = await api.updateDocument(editId, payload);
-                app.toast(res.message, 'success');
+                app.toast(payload.status === 'draft' ? 'บันทึกฉบับร่างเรียบร้อยแล้ว (ยังคงสถานะฉบับร่าง)' : res.message, 'success');
                 this.loadList();
+                if (payload.status !== 'draft') {
+                    this.loadEditForm(editId);
+                }
                 window.printModule.openPrint(editId);
             } else {
                 const res = await api.createDocument(payload);
-                app.toast(res.message, 'success');
+                app.toast(payload.status === 'draft' ? 'บันทึกฉบับร่างเรียบร้อยแล้ว' : res.message, 'success');
                 this.loadList();
+                if (payload.status === 'draft' && res.data && res.data.id) {
+                    this.loadEditForm(res.data.id);
+                }
                 window.printModule.openPrint(res.data.id);
             }
         } catch (err) {
