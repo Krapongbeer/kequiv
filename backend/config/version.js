@@ -3,10 +3,19 @@
  */
 
 module.exports = {
-    version: '2.9.44',
+    version: '2.9.45',
     releaseDate: '2026-12-11',
-    codename: 'Multi-Round Draft Editing & Draft Filter',
+    codename: 'Smart Document Duplication with Date & Reserved Number Selection',
     changelog: [
+        {
+            version: '2.9.45',
+            date: '2026-12-11',
+            title: 'Smart Document Duplication with Date & Reserved Number Selection',
+            features: [
+                'แก้ปัญหาปุ่มคัดลอกเอกสาร (📋) ที่เดิมเกิด Error: เปลี่ยนมาเปิดฟอร์มสร้างเอกสารใหม่พร้อมดึงข้อมูลจากใบเดิม (ลูกค้า, โครงการ, รายการสินค้า, ราคา, หมายเหตุ) มาให้ครบถ้วนโดยไม่กระทบใบต้นฉบับ',
+                'รองรับการคัดลอกทั้งฉบับร่าง (Draft) และเอกสารที่ออกแล้ว พร้อมให้เลือกวันที่ออกเอกสาร, ใช้เลขสำรองที่กันไว้ หรือระบุวันที่ย้อนหลัง/ล่วงหน้า (อนาคต) ได้อิสระก่อนกดบันทึกเป็นฉบับร่างหรือออกจริง'
+            ]
+        },
         {
             version: '2.9.44',
             date: '2026-12-11',

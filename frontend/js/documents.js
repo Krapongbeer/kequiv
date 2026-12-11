@@ -236,7 +236,7 @@ window.documentsModule = {
                                                     </button>
                                                 `}
                                             ` : ''}
-                                            <button onclick="window.documentsModule.duplicate(${d.id})" class="btn-paper text-xs py-1 px-2" title="คัดลอกสร้างฉบับใหม่">
+                                            <button onclick="window.documentsModule.duplicate(${d.id})" class="btn-paper text-xs py-1 px-2" title="คัดลอกข้อมูลสร้างฉบับใหม่ (เลือกวันที่ / เลขสำรอง / ล่วงหน้าได้)">
                                                 📋
                                             </button>
                                             <button onclick="window.documentsModule.openCancelModal(${d.id}, '${d.code}')" class="btn-paper text-xs py-1 px-2 text-rose-700 border-rose-300 hover:bg-rose-50" title="ยกเลิกเอกสารนี้">
@@ -452,6 +452,83 @@ window.documentsModule = {
                 return;
             }
 
+            // Mode A2: Duplicate existing document into a new document form (full date / reserved / future code selection)
+            if (options.duplicate_from_id) {
+                const [docRes, customersRes] = await Promise.all([
+                    api.getDocument(options.duplicate_from_id),
+                    api.getCustomers()
+                ]);
+                const doc = (docRes && docRes.data) || {};
+                const customers = (customersRes && customersRes.data) || [];
+                const srcType = doc.type || 'quotation';
+
+                const [nextCodeRes, reservationsRes] = await Promise.all([
+                    api.getNextCode(srcType, defaultDate),
+                    api.getReservations(srcType, 'reserved')
+                ]);
+                const nextCodePreview = (nextCodeRes && nextCodeRes.data && nextCodeRes.data.code) || '';
+                const availableReservations = this.sortReservationsByDate((reservationsRes && reservationsRes.data) || []);
+
+                this.formData.items = (doc.items || []).map(it => {
+                    const parts = (it.product_name || '').split('\n');
+                    const pName = parts[0] || '';
+                    const desc = parts.slice(1).join('\n');
+                    return {
+                        product_name: pName,
+                        description: desc,
+                        show_description: Boolean(desc),
+                        image_url: it.image_url || '',
+                        quantity: Math.max(1, Math.round(Number(it.quantity) || 1)),
+                        unit: it.unit || 'ชิ้น',
+                        unit_price: it.unit_price || 0,
+                        discount: it.discount || 0,
+                        discount_type: it.discount_type || 'amount',
+                        total_price: it.total_price || 0
+                    };
+                });
+
+                if (this.formData.items.length === 0) {
+                    this.formData.items = [
+                        { product_name: '', image_url: '', quantity: 1, unit: 'ชิ้น', unit_price: 0, discount: 0, discount_type: 'amount', total_price: 0 }
+                    ];
+                }
+
+                const rawRemark = doc.remark || '';
+                const isUndated = rawRemark.includes('[ไม่ลงวันที่]');
+                const isDueUndated = rawRemark.includes('[ไม่ลงวันครบกำหนด]');
+                const serviceInfo = this.parseServiceBill(doc);
+                const cleanRemark = serviceInfo.clean_remark
+                    .replace(/\[ไม่ลงวันที่\]/g, '')
+                    .replace(/\[ไม่ลงวันครบกำหนด\]/g, '')
+                    .trim();
+
+                this.renderCreateForm({
+                    isEdit: false,
+                    duplicatedFromCode: doc.code || '',
+                    type: srcType,
+                    issue_date: defaultDate,
+                    due_date: isDueUndated ? '' : (doc.due_date || ''),
+                    customers,
+                    nextCodePreview,
+                    availableReservations,
+                    selectedCustomerId: doc.customer_id,
+                    selectedProjectId: doc.project_id,
+                    projectNameCustom: doc.project_name_custom,
+                    discountTotal: doc.discount_total,
+                    paymentTerms: doc.payment_terms,
+                    remark: cleanRemark,
+                    isUndated,
+                    isDueUndated,
+                    isServiceBill: serviceInfo.is_service_bill,
+                    serviceFeePercent: serviceInfo.service_fee_percent,
+                    partnerName: serviceInfo.partner_name,
+                    useReservedCode: null
+                });
+
+                app.toast(`คัดลอกข้อมูลจาก ${doc.code || 'เอกสารเดิม'} เรียบร้อย — เลือกวันที่ / เลขสำรอง / ล่วงหน้า แล้วกดบันทึกได้เลยครับ`, 'info');
+                return;
+            }
+
             // Mode B: Create new document
             const [customersRes, nextCodeRes, reservationsRes] = await Promise.all([
                 api.getCustomers(),
@@ -499,7 +576,7 @@ window.documentsModule = {
         if (!container) return;
 
         const {
-            isEdit, docId, docCode, docStatus,
+            isEdit, docId, docCode, docStatus, duplicatedFromCode = '',
             type, issue_date, due_date, customers, nextCodePreview,
             availableReservations, selectedCustomerId, selectedProjectId, projectNameCustom,
             discountTotal, paymentTerms, remark, isUndated, isDueUndated, useReservedCode,
@@ -512,10 +589,18 @@ window.documentsModule = {
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
                     <div>
                         <span class="text-xs font-bold text-sky-700 uppercase tracking-wider font-mono">
-                            ${isEdit ? `โหมดแก้ไขข้อมูลเอกสาร • สถานะ: ${app.getStatusBadge(docStatus)}` : 'ระบบจัดการเอกสาร (ใบเสนอราคา • ใบแจ้งหนี้ • ใบเสร็จรับเงิน)'}
+                            ${isEdit
+                                ? `โหมดแก้ไขข้อมูลเอกสาร • สถานะ: ${app.getStatusBadge(docStatus)}`
+                                : (duplicatedFromCode
+                                    ? `📋 คัดลอกข้อมูลจาก ${app.escapeHtml ? app.escapeHtml(duplicatedFromCode) : duplicatedFromCode} (สร้างเป็นฉบับใหม่ • ไม่กระทบใบเดิม)`
+                                    : 'ระบบจัดการเอกสาร (ใบเสนอราคา • ใบแจ้งหนี้ • ใบเสร็จรับเงิน)')}
                         </span>
                         <h2 class="text-2xl font-bold text-slate-900 font-typewriter mt-1" id="form-doc-title">
-                            ${isEdit ? `✏️ แก้ไขเอกสาร: ${docCode}` : '✍️ ออกเอกสารใหม่'}
+                            ${isEdit
+                                ? `✏️ แก้ไขเอกสาร: ${docCode}`
+                                : (duplicatedFromCode
+                                    ? `📋 คัดลอกสร้างเอกสารใหม่ (จาก ${app.escapeHtml ? app.escapeHtml(duplicatedFromCode) : duplicatedFromCode})`
+                                    : '✍️ ออกเอกสารใหม่')}
                         </h2>
                     </div>
                     <div class="flex items-center gap-2">
@@ -1338,6 +1423,10 @@ window.documentsModule = {
             if (autoBox) autoBox.classList.add('hidden');
             if (reservedBox) reservedBox.classList.remove('hidden');
             if (futureBox) futureBox.classList.add('hidden');
+            const resSelect = document.getElementById('reserved-code-select');
+            if (resSelect && resSelect.value) {
+                this.onReservedCodeSelected(resSelect.value);
+            }
         } else if (mode === 'future') {
             if (autoBox) autoBox.classList.add('hidden');
             if (reservedBox) reservedBox.classList.add('hidden');
@@ -2159,16 +2248,8 @@ window.documentsModule = {
         }
     },
 
-    async duplicate(id) {
-        if (!confirm('คุณต้องการคัดลอกเอกสารนี้เพื่อสร้างฉบับใหม่ใช่หรือไม่?')) return;
-
-        try {
-            const res = await api.duplicateDocument(id);
-            app.toast(res.message, 'success');
-            this.loadList();
-        } catch (err) {
-            app.toast(err.message, 'error');
-        }
+    duplicate(id) {
+        app.switchTab('create-doc', { duplicate_from_id: id });
     },
 
     openCancelModal(id, code) {
